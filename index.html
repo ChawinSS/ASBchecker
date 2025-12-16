@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>OPERA Stayover Checker</title>
+</head>
+<body>
+
+<h2>Stayover Guest Checker (OPERA)</h2>
+
+<h3>Report A — Arrival / In-House</h3>
+<textarea id="arrivalInput" rows="12" cols="120"></textarea>
+
+<h3>Report B — Departure</h3>
+<textarea id="departureInput" rows="12" cols="120"></textarea>
+
+<br><br>
+<button onclick="processReports()">Process</button>
+
+<h3>Result</h3>
+<table border="1">
+  <thead>
+    <tr>
+      <th>Guest Name (Departure)</th>
+      <th>Room</th>
+    </tr>
+  </thead>
+  <tbody id="resultBody"></tbody>
+</table>
+
+<script>
+function normalizeName(name) {
+  return (name || "")
+    .toLowerCase()
+    .replace(/herr|frau|mr|mrs|ms|dr|x/g, "")
+    .replace(/ä/g, "ae")
+    .replace(/ö/g, "oe")
+    .replace(/ü/g, "ue")
+    .replace(/ß/g, "ss")
+    .replace(/[^a-z]/g, "")
+    .trim();
+}
+
+function parseReport(text) {
+  const lines = text
+    .split(/\r?\n/)
+    .map(l => l.trim())
+    .filter(l => l.includes("|"));
+
+  const header = lines.shift().split("|");
+  const index = {};
+  header.forEach((h, i) => index[h.trim()] = i);
+
+  const rows = lines.map(l => l.split("|"));
+  return { index, rows };
+}
+
+function processReports() {
+  console.clear();
+  console.log("=== PROCESS START ===");
+
+  const arrivalText = document.getElementById("arrivalInput").value;
+  const departureText = document.getElementById("departureInput").value;
+
+  const A = parseReport(arrivalText);
+  const B = parseReport(departureText);
+
+  const aNameIdx = A.index.FULL_NAME;
+  const bNameIdx = B.index.GUEST_NAME;
+  const bRoomIdx = B.index.ROOM;
+
+  if (aNameIdx === undefined || bNameIdx === undefined || bRoomIdx === undefined) {
+    alert("Required columns missing");
+    return;
+  }
+
+  const arrivalSet = new Set();
+
+  A.rows.forEach(r => {
+    const raw = r[aNameIdx];
+    if (raw) {
+      const norm = normalizeName(raw);
+      arrivalSet.add(norm);
+    }
+  });
+
+  console.log("Arrival names count:", arrivalSet.size);
+
+  const tbody = document.getElementById("resultBody");
+  tbody.innerHTML = "";
+
+  let matches = 0;
+
+  B.rows.forEach(r => {
+    const guest = r[bNameIdx];
+    const room = r[bRoomIdx];
+    if (!guest) return;
+
+    const normGuest = normalizeName(guest);
+
+    if (arrivalSet.has(normGuest)) {
+      matches++;
+      console.log("MATCH:", guest, "ROOM:", room);
+
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td>${guest}</td><td>${room || "-"}</td>`;
+      tbody.appendChild(tr);
+    }
+  });
+
+  if (matches === 0) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = "<td colspan='2'>No stayover guests found</td>";
+    tbody.appendChild(tr);
+  }
+
+  console.log("Total matches:", matches);
+  console.log("=== PROCESS END ===");
+}
+</script>
+
+</body>
+</html>
